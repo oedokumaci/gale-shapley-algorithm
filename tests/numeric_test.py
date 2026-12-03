@@ -425,3 +425,11 @@ def test_lifo_and_fifo_selectors_are_pure() -> None:
     _ = lifo_selector(free)
     _ = fifo_selector(free)
     assert free == [4, 5, 6]
+
+
+def test_rejects_market_larger_than_result_dtype() -> None:
+    # A broadcast view represents the shape without allocating a dense market.
+    n = int(np.iinfo(np.int16).max) + 1
+    matrix = np.broadcast_to(np.int16(1), (n, n))
+    with pytest.raises(ValueError, match="32767"):
+        gale_shapley(matrix, matrix)

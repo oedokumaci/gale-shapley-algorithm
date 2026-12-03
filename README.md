@@ -43,6 +43,10 @@ The GUI lets you:
 - **Upload images** for each person to personalize the visualization
 - Toggle **dark/light mode**
 
+The HTTP API accepts up to 100 people per side, 100 names per preference list, and 64 characters per name.
+Request bodies can be up to 2 MiB. If a detailed trace would exceed 10,000 entries, `/api/matching/steps`
+returns HTTP 422. Use `/api/matching` to get the final result for the same preferences.
+
 ## Installation
 
 ```bash

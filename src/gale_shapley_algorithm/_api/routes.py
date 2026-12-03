@@ -1,9 +1,9 @@
 """API route handlers."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from gale_shapley_algorithm._api.models import MatchingRequest, MatchingResponse, StepsResponse
-from gale_shapley_algorithm._api.step_through import _build_matching_response, run_step_through
+from gale_shapley_algorithm._api.step_through import StepLimitError, _build_matching_response, run_step_through
 from gale_shapley_algorithm.matching import _build_algorithm
 from gale_shapley_algorithm.stability import check_stability
 
@@ -28,4 +28,7 @@ def run_matching(req: MatchingRequest) -> MatchingResponse:
 @router.post("/matching/steps")
 def run_matching_steps(req: MatchingRequest) -> StepsResponse:
     """Run the algorithm step by step, returning per-round snapshots."""
-    return run_step_through(req.proposer_preferences, req.responder_preferences)
+    try:
+        return run_step_through(req.proposer_preferences, req.responder_preferences)
+    except StepLimitError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

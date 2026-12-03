@@ -109,7 +109,9 @@ def _validate_rank_matrices(
     if proposer_rank.ndim != 2 or proposer_rank.shape[0] != proposer_rank.shape[1]:
         raise ValueError(f"Rank matrices must be square; got {proposer_rank.shape}.")
     n = proposer_rank.shape[0]
-    expected = np.arange(1, n + 1, dtype=proposer_rank.dtype)
+    if n > np.iinfo(np.int16).max:
+        raise ValueError("Rank matrices support at most 32767 participants per side.")
+    expected = np.arange(1, n + 1)
     for name, mat in (("proposer_rank", proposer_rank), ("responder_rank", responder_rank)):
         ok_per_row = (np.sort(mat, axis=1) == expected).all(axis=1)
         if not ok_per_row.all():

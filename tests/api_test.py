@@ -233,3 +233,51 @@ class TestMatchingSteps:
         for step in data["steps"]:
             all_step_self_matches.extend(step["self_matches"])
         assert "B" in all_step_self_matches
+
+
+def test_steps_include_displaced_proposer(client: TestClient) -> None:
+    response = client.post(
+        "/api/matching/steps",
+        json={
+            "proposer_preferences": {"A": ["X"], "B": ["Y"], "C": ["Y", "X"]},
+            "responder_preferences": {"X": ["C", "A"], "Y": ["B", "C"]},
+        },
+    )
+    assert response.status_code == 200
+    second = response.json()["steps"][1]
+    assert {"proposer": "A", "responder": "X"} in second["rejections"]
+
+
+def test_limits_validation_response(client: TestClient) -> None:
+    long_name = "ordinary-name" * 20
+    response = client.post("/api/matching", json={"proposer_preferences": {long_name: []}, "responder_preferences": {}})
+    assert response.status_code == 422
+    assert long_name not in response.text
+
+
+def test_limits_preference_list_before_checking_names(client: TestClient) -> None:
+    prefs = {"proposer_preferences": {"A": ["X"] * (MAX_PEOPLE_PER_SIDE + 1)}, "responder_preferences": {"X": ["A"]}}
+    response = client.post("/api/matching", json=prefs)
+    assert response.status_code == 422
+    assert str(MAX_PEOPLE_PER_SIDE) in response.json()["detail"][0]["msg"]
+
+
+def test_limits_streamed_body(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from gale_shapley_algorithm._api import app as api
+
+    monkeypatch.setattr(api, "MAX_REQUEST_BYTES", 12)
+    response = client.post(
+        "/api/matching",
+        content=iter([b'{"proposer_', b'preferences": {}}']),
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+
+
+def test_step_budget_applies_only_to_trace(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from gale_shapley_algorithm._api import step_through
+
+    monkeypatch.setattr(step_through, "MAX_STEP_ENTRIES", 1)
+    prefs = {"proposer_preferences": {"A": ["X"]}, "responder_preferences": {"X": ["A"]}}
+    assert client.post("/api/matching/steps", json=prefs).status_code == 422
+    assert client.post("/api/matching", json=prefs).status_code == 200

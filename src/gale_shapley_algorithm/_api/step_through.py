@@ -11,6 +11,12 @@ from gale_shapley_algorithm.person import Responder
 from gale_shapley_algorithm.result import MatchingResult, StabilityResult
 from gale_shapley_algorithm.stability import check_stability
 
+MAX_STEP_ENTRIES = 10_000
+
+
+class StepLimitError(ValueError):
+    """The detailed trace exceeds the API response budget."""
+
 
 def _build_matching_response(result: MatchingResult, stability: StabilityResult) -> MatchingResponse:
     """Combine MatchingResult and StabilityResult into a MatchingResponse."""
@@ -34,8 +40,10 @@ def run_step_through(
     algorithm = _build_algorithm(proposer_preferences, responder_preferences)
     steps: list[RoundStep] = []
 
+    entry_count = 0
     while not algorithm.terminate():
         round_num = algorithm.round + 1
+        previous_matches = {p.name: p.match for p in algorithm.proposers}
         unmatched_before = {p.name for p in algorithm.unmatched_proposers}
 
         algorithm.proposers_propose()
@@ -57,20 +65,15 @@ def run_step_through(
         tentative_matches: list[ProposalAction] = []
 
         for proposer in algorithm.proposers:
-            if proposer.name not in unmatched_before:
-                if (
-                    proposer.match is not None
-                    and proposer.match is not proposer
-                    and isinstance(proposer.match, Responder)
-                ):
-                    tentative_matches.append(ProposalAction(proposer=proposer.name, responder=proposer.match.name))
-                continue
-            if proposer.name in round_self_matches:
-                continue
-            if proposer.match is not None and isinstance(proposer.match, Responder):
+            candidate = proposer.last_proposal if proposer.name in unmatched_before else previous_matches[proposer.name]
+            if isinstance(proposer.match, Responder):
                 tentative_matches.append(ProposalAction(proposer=proposer.name, responder=proposer.match.name))
-            elif proposer.last_proposal is not None and isinstance(proposer.last_proposal, Responder):
-                rejections.append(ProposalAction(proposer=proposer.name, responder=proposer.last_proposal.name))
+            if isinstance(candidate, Responder) and candidate is not proposer.match:
+                rejections.append(ProposalAction(proposer=proposer.name, responder=candidate.name))
+
+        entry_count += len(proposals) + len(rejections) + len(tentative_matches) + len(round_self_matches)
+        if entry_count > MAX_STEP_ENTRIES:
+            raise StepLimitError("Detailed trace is too large; use /api/matching for the final matching.")
 
         steps.append(
             RoundStep(
