@@ -1,6 +1,6 @@
 # Base images are pinned by digest; Dependabot's docker ecosystem keeps tags and digests current
 # (it only updates FROM lines, which is why uv gets its own stage instead of COPY --from=<image>).
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 FROM node:24-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6 AS frontend
 WORKDIR /app/frontend
@@ -9,7 +9,7 @@ RUN npm ci
 COPY frontend/ .
 RUN npm run build
 
-FROM python:3.13-slim@sha256:3dd7cc108ec1493442514f5c2a871af6af0ec31d768ff6e378a93340c3b3db5f AS builder
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
 COPY --from=uv /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never
@@ -26,7 +26,7 @@ COPY src/ src/
 RUN uv sync --locked --no-default-groups --extra cli --extra gui \
     && .venv/bin/python -m compileall -q -f --invalidation-mode checked-hash src
 
-FROM python:3.13-slim@sha256:3dd7cc108ec1493442514f5c2a871af6af0ec31d768ff6e378a93340c3b3db5f
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ARG CREATED
 ARG VERSION
